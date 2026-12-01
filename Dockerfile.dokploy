@@ -1,0 +1,19 @@
+# 保留上游已验证的 Chrome、LibreOffice 和资源文件，应用代码及依赖由 fork 构建。
+FROM ghcr.io/jina-ai/reader@sha256:8cc9a5cf6dc9c240235fccc0026661de74b6e13c21b36e6a86b3281b9ef10f28 AS build
+WORKDIR /app
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+COPY --chown=jina:jina package.json package-lock.json ./
+RUN npm ci
+COPY --chown=jina:jina tsconfig.json integrity-check.cjs ./
+COPY --chown=jina:jina src ./src
+RUN npm run build
+
+FROM ghcr.io/jina-ai/reader@sha256:8cc9a5cf6dc9c240235fccc0026661de74b6e13c21b36e6a86b3281b9ef10f28
+WORKDIR /app
+COPY --from=build --chown=jina:jina /app/package.json /app/package-lock.json ./
+COPY --from=build --chown=jina:jina /app/node_modules ./node_modules
+COPY --from=build --chown=jina:jina /app/build ./build
+COPY --chown=jina:jina public ./public
+EXPOSE 8080 8081
+ENTRYPOINT ["node"]
+CMD ["build/stand-alone/crawl.js"]
